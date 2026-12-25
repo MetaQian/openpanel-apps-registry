@@ -4,6 +4,15 @@ OpenPanel 应用商店的线上软件仓库：应用元数据 + compose 模板�
 通过 GitHub Actions 同步到 Cloudflare Worker + KV 对外提供只读 API，
 OpenPanel 的应用商店从该线上仓库获取应用信息。
 
+## 线上地址
+
+```
+https://openpanel-apps-registry.xichengqian.workers.dev
+```
+
+OpenPanel 侧配置 `OPENPANEL_APPS_REGISTRY` 指向该地址即可启用远程软件源
+（失败时自动回退内置模板）。
+
 ## 结构
 
 ```
@@ -32,7 +41,7 @@ curl http://127.0.0.1:8787/api/apps   # 验证目录
 2. Cloudflare：
    ```bash
    npx wrangler login                      # 或配置 CLOUDFLARE_API_TOKEN
-   npx wrangler kv namespace create CATALOG  # 创建 KV，把 id 填进 worker/wrangler.toml
+   npx wrangler kv namespace create CATALOG  # 创建 KV，把 id 填进 worker/wrangler.jsonc
    ```
 3. GitHub 仓库 Settings → Secrets 添加 `CLOUDFLARE_API_TOKEN`
    （权限：Workers Scripts:Edit、Workers KV Storage:Edit、Account Settings:Read）
