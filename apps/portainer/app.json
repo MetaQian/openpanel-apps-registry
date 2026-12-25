@@ -1,0 +1,15 @@
+{
+  "key": "portainer",
+  "name": "Portainer",
+  "description": "容器管理 Web UI",
+  "category": "工具",
+  "homepage": "https://portainer.io",
+  "keywords": ["docker", "ui"],
+  "params": [
+    { "key": "IMAGE_VERSION", "label": "版本", "kind": "select", "default": "stable", "options": ["stable", "lts"], "required": true },
+    { "key": "HOST_PORT", "label": "主机端口", "kind": "text", "default": "9443", "required": true },
+    { "key": "CONTAINER_PORT", "label": "容器端口", "kind": "readonly", "default": "9443", "readonly": true, "required": false },
+    { "key": "RESTART", "label": "重启规则", "kind": "select", "default": "unless-stopped", "options": ["unless-stopped", "always", "on-failure", "no"], "required": true }
+  ],
+  "compose": "compose.yaml"
+}

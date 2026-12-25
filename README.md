@@ -1,0 +1,43 @@
+# OpenPanel Apps Registry
+
+OpenPanel 应用商店的线上软件仓库：应用元数据 + compose 模板存放在本仓库，
+通过 GitHub Actions 同步到 Cloudflare Worker + KV 对外提供只读 API，
+OpenPanel 的应用商店从该线上仓库获取应用信息。
+
+## 结构
+
+```
+apps/<key>/
+  app.json      # 应用元数据：名称/描述/分类/参数定义
+  compose.yaml  # compose 模板（${VAR} 占位符，值由安装方写入 .env）
+scripts/build-catalog.mjs  # 汇总 apps/ 生成 catalog.json
+worker/                  # Cloudflare Worker（KV 只读 API）
+.github/workflows/sync.yml  # push main 时构建 catalog 并同步到 KV + 部署 Worker
+```
+
+## 本地开发
+
+```bash
+node scripts/build-catalog.mjs        # 生成 catalog.json
+cd worker && npx wrangler dev         # 本地起 Worker（需本地 KV 或 --persist）
+```
+
+## 部署（需要凭证）
+
+1. GitHub：创建仓库并 push 本目录（需 Personal Access Token，repo 权限）
+2. Cloudflare：
+   ```bash
+   npx wrangler login                      # 或配置 CLOUDFLARE_API_TOKEN
+   npx wrangler kv namespace create CATALOG  # 创建 KV，把 id 填进 worker/wrangler.toml
+   ```
+3. GitHub 仓库 Settings → Secrets 添加 `CLOUDFLARE_API_TOKEN`
+   （权限：Workers Scripts:Edit、Workers KV Storage:Edit、Account Settings:Read）
+4. push 到 main 触发 Actions 同步
+
+## API
+
+| 路径 | 说明 |
+| --- | --- |
+| `GET /api/health` | 健康检查 |
+| `GET /api/apps` | 应用目录（含 compose 模板与参数定义） |
+| `GET /api/apps/<key>` | 单个应用详情 |

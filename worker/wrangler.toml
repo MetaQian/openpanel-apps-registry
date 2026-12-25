@@ -1,0 +1,9 @@
+name = "openpanel-apps-registry"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# 创建方式：npx wrangler kv namespace create CATALOG
+# 创建后把 id 填入下面（id 非敏感信息）
+[[kv_namespaces]]
+binding = "CATALOG"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"

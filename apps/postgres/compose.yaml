@@ -1,0 +1,10 @@
+services:
+  postgres:
+    image: postgres:${IMAGE_VERSION}
+    restart: ${RESTART}
+    environment:
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+    ports:
+      - ${PORT_BIND}:5432
+    volumes:
+      - "${MOUNT_DIR}:/var/lib/postgresql/data"

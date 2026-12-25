@@ -1,0 +1,10 @@
+services:
+  mysql:
+    image: mysql:${IMAGE_VERSION}
+    restart: ${RESTART}
+    environment:
+      MYSQL_ROOT_PASSWORD: "${ROOT_PASSWORD}"
+    ports:
+      - ${PORT_BIND}:3306
+    volumes:
+      - "${MOUNT_DIR}:/var/lib/mysql"

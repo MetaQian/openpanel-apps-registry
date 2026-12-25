@@ -1,0 +1,8 @@
+services:
+  nginx:
+    image: nginx:${IMAGE_VERSION}
+    restart: ${RESTART}
+    ports:
+      - ${PORT_BIND}:80
+    volumes:
+      - "${MOUNT_DIR}:/usr/share/nginx/html"
