@@ -19,7 +19,11 @@ worker/                  # Cloudflare Worker（KV 只读 API）
 
 ```bash
 node scripts/build-catalog.mjs        # 生成 catalog.json
-cd worker && npx wrangler dev         # 本地起 Worker（需本地 KV 或 --persist）
+cd worker
+npm install
+npx wrangler dev &                    # 本地起 Worker（KV 为 local 模式）
+npx wrangler kv key put catalog --local --path ../catalog.json --binding CATALOG
+curl http://127.0.0.1:8787/api/apps   # 验证目录
 ```
 
 ## 部署（需要凭证）
@@ -33,6 +37,15 @@ cd worker && npx wrangler dev         # 本地起 Worker（需本地 KV 或 --pe
 3. GitHub 仓库 Settings → Secrets 添加 `CLOUDFLARE_API_TOKEN`
    （权限：Workers Scripts:Edit、Workers KV Storage:Edit、Account Settings:Read）
 4. push 到 main 触发 Actions 同步
+
+手动同步（不用 Actions）：
+
+```bash
+node scripts/build-catalog.mjs
+cd worker
+npx wrangler deploy
+npx wrangler kv key put catalog --path ../catalog.json --binding CATALOG --remote
+```
 
 ## API
 

@@ -31,4 +31,4 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          cat ../catalog.json | npx wrangler kv key put catalog --binding CATALOG
+          npx wrangler kv key put catalog --path ../catalog.json --binding CATALOG --remote
