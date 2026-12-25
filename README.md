@@ -63,3 +63,10 @@ npx wrangler kv key put catalog --path ../catalog.json --binding CATALOG --remot
 | `GET /api/health` | 健康检查 |
 | `GET /api/apps` | 应用目录（含 compose 模板与参数定义） |
 | `GET /api/apps/<key>` | 单个应用详情 |
+| `GET /api/apps/<key>/versions` | 多版本列表（基线 + Docker Hub 合并） |
+| `GET /api/dockerhub/search?q=` | Docker Hub 镜像搜索 |
+| `GET /api/dockerhub/repo/<ns>/<name>` | Docker Hub 镜像信息 + tag 列表 |
+| `POST /api/apps` | 新增软件（需 Bearer ADMIN_TOKEN） |
+| `PATCH /api/apps/<key>` | 修改软件信息（需 Bearer ADMIN_TOKEN） |
+
+管理后台：`/admin`（新增 / 编辑软件，默认从 Docker Hub 获取数据）。

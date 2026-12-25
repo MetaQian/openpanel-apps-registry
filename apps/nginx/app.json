@@ -4,13 +4,65 @@
   "description": "轻量 Web 服务器 / 静态站点",
   "category": "Web",
   "homepage": "https://nginx.org",
-  "keywords": ["web", "static", "reverse-proxy"],
-  "params": [
-    { "key": "IMAGE_VERSION", "label": "版本", "kind": "select", "default": "stable-alpine", "options": ["stable-alpine", "mainline-alpine", "alpine"], "required": true },
-    { "key": "HOST_PORT", "label": "主机端口", "kind": "text", "default": "8080", "required": true },
-    { "key": "MOUNT_DIR", "label": "静态目录", "kind": "text", "default": "/opt/openpanel-data/apps/nginx", "required": true },
-    { "key": "CONTAINER_PORT", "label": "容器端口", "kind": "readonly", "default": "80", "readonly": true, "required": false },
-    { "key": "RESTART", "label": "重启规则", "kind": "select", "default": "unless-stopped", "options": ["unless-stopped", "always", "on-failure", "no"], "required": true }
+  "keywords": [
+    "web",
+    "static",
+    "reverse-proxy"
   ],
-  "compose": "compose.yaml"
+  "params": [
+    {
+      "key": "IMAGE_VERSION",
+      "label": "版本",
+      "kind": "select",
+      "default": "stable-alpine",
+      "options": [
+        "stable-alpine",
+        "mainline-alpine",
+        "alpine"
+      ],
+      "required": true
+    },
+    {
+      "key": "HOST_PORT",
+      "label": "主机端口",
+      "kind": "text",
+      "default": "8080",
+      "required": true
+    },
+    {
+      "key": "MOUNT_DIR",
+      "label": "静态目录",
+      "kind": "text",
+      "default": "/opt/openpanel-data/apps/nginx",
+      "required": true
+    },
+    {
+      "key": "CONTAINER_PORT",
+      "label": "容器端口",
+      "kind": "readonly",
+      "default": "80",
+      "readonly": true,
+      "required": false
+    },
+    {
+      "key": "RESTART",
+      "label": "重启规则",
+      "kind": "select",
+      "default": "unless-stopped",
+      "options": [
+        "unless-stopped",
+        "always",
+        "on-failure",
+        "no"
+      ],
+      "required": true
+    }
+  ],
+  "compose": "compose.yaml",
+  "image": "nginx",
+  "versions": [
+    "stable-alpine",
+    "mainline-alpine",
+    "alpine"
+  ]
 }

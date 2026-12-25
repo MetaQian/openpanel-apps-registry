@@ -4,14 +4,68 @@
   "description": "关系型数据库 8.0",
   "category": "数据库",
   "homepage": "https://mysql.com",
-  "keywords": ["database", "sql"],
-  "params": [
-    { "key": "IMAGE_VERSION", "label": "版本", "kind": "select", "default": "8.0", "options": ["8.0", "8.4"], "required": true },
-    { "key": "HOST_PORT", "label": "主机端口", "kind": "text", "default": "3306", "required": true },
-    { "key": "ROOT_PASSWORD", "label": "root 密码", "kind": "password", "required": true },
-    { "key": "MOUNT_DIR", "label": "数据目录", "kind": "text", "default": "/opt/openpanel-data/apps/mysql", "required": true },
-    { "key": "CONTAINER_PORT", "label": "容器端口", "kind": "readonly", "default": "3306", "readonly": true, "required": false },
-    { "key": "RESTART", "label": "重启规则", "kind": "select", "default": "unless-stopped", "options": ["unless-stopped", "always", "on-failure", "no"], "required": true }
+  "keywords": [
+    "database",
+    "sql"
   ],
-  "compose": "compose.yaml"
+  "params": [
+    {
+      "key": "IMAGE_VERSION",
+      "label": "版本",
+      "kind": "select",
+      "default": "8.0",
+      "options": [
+        "8.0",
+        "8.4"
+      ],
+      "required": true
+    },
+    {
+      "key": "HOST_PORT",
+      "label": "主机端口",
+      "kind": "text",
+      "default": "3306",
+      "required": true
+    },
+    {
+      "key": "ROOT_PASSWORD",
+      "label": "root 密码",
+      "kind": "password",
+      "required": true
+    },
+    {
+      "key": "MOUNT_DIR",
+      "label": "数据目录",
+      "kind": "text",
+      "default": "/opt/openpanel-data/apps/mysql",
+      "required": true
+    },
+    {
+      "key": "CONTAINER_PORT",
+      "label": "容器端口",
+      "kind": "readonly",
+      "default": "3306",
+      "readonly": true,
+      "required": false
+    },
+    {
+      "key": "RESTART",
+      "label": "重启规则",
+      "kind": "select",
+      "default": "unless-stopped",
+      "options": [
+        "unless-stopped",
+        "always",
+        "on-failure",
+        "no"
+      ],
+      "required": true
+    }
+  ],
+  "compose": "compose.yaml",
+  "image": "mysql",
+  "versions": [
+    "8.0",
+    "8.4"
+  ]
 }
