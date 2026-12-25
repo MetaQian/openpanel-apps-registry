@@ -1,0 +1,17 @@
+{
+  "key": "redis",
+  "name": "Redis",
+  "description": "内存缓存 / 键值数据库",
+  "category": "数据库",
+  "homepage": "https://redis.io",
+  "keywords": ["cache", "kv"],
+  "params": [
+    { "key": "IMAGE_VERSION", "label": "版本", "kind": "select", "default": "7-alpine", "options": ["7-alpine", "7", "6-alpine"], "required": true },
+    { "key": "HOST_PORT", "label": "主机端口", "kind": "text", "default": "6379", "required": true },
+    { "key": "PASSWORD", "label": "访问密码", "kind": "password", "required": true },
+    { "key": "MOUNT_DIR", "label": "数据目录", "kind": "text", "default": "/opt/openpanel-data/apps/redis", "required": true },
+    { "key": "CONTAINER_PORT", "label": "容器端口", "kind": "readonly", "default": "6379", "readonly": true, "required": false },
+    { "key": "RESTART", "label": "重启规则", "kind": "select", "default": "unless-stopped", "options": ["unless-stopped", "always", "on-failure", "no"], "required": true }
+  ],
+  "compose": "compose.yaml"
+}

@@ -1,0 +1,9 @@
+services:
+  redis:
+    image: redis:${IMAGE_VERSION}
+    restart: ${RESTART}
+    command: ["redis-server", "--requirepass", "${PASSWORD}"]
+    ports:
+      - ${PORT_BIND}:6379
+    volumes:
+      - "${MOUNT_DIR}:/data"

@@ -1,0 +1,17 @@
+{
+  "key": "postgres",
+  "name": "PostgreSQL",
+  "description": "关系型数据库 16",
+  "category": "数据库",
+  "homepage": "https://postgresql.org",
+  "keywords": ["database", "sql"],
+  "params": [
+    { "key": "IMAGE_VERSION", "label": "版本", "kind": "select", "default": "16-alpine", "options": ["16-alpine", "17-alpine"], "required": true },
+    { "key": "HOST_PORT", "label": "主机端口", "kind": "text", "default": "5432", "required": true },
+    { "key": "POSTGRES_PASSWORD", "label": "密码", "kind": "password", "required": true },
+    { "key": "MOUNT_DIR", "label": "数据目录", "kind": "text", "default": "/opt/openpanel-data/apps/postgres", "required": true },
+    { "key": "CONTAINER_PORT", "label": "容器端口", "kind": "readonly", "default": "5432", "readonly": true, "required": false },
+    { "key": "RESTART", "label": "重启规则", "kind": "select", "default": "unless-stopped", "options": ["unless-stopped", "always", "on-failure", "no"], "required": true }
+  ],
+  "compose": "compose.yaml"
+}

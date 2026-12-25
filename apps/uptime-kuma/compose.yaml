@@ -1,0 +1,8 @@
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:${IMAGE_VERSION}
+    restart: ${RESTART}
+    ports:
+      - ${PORT_BIND}:3001
+    volumes:
+      - "${MOUNT_DIR}:/app/data"
