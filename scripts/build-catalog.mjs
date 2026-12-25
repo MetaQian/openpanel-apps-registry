@@ -26,7 +26,7 @@ const apps = readdirSync(appsDir, { withFileTypes: true })
   .sort((a, b) => a.key.localeCompare(b.key));
 
 const catalog = {
-  version: 1,
+  version: 2,
   generated_at: new Date().toISOString(),
   apps,
 };
