@@ -8,3 +8,9 @@ services:
       - ${PORT_BIND}:5432
     volumes:
       - "${MOUNT_DIR}:/var/lib/postgresql/data"
+    networks:
+      - openpanel-network
+
+networks:
+  openpanel-network:
+    external: true

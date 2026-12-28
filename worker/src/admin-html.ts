@@ -188,7 +188,7 @@ function setEditor(app) {
   $('fVersions').value = app ? (app.versions || []).join(', ') : '';
   renderVersionChips();
   $('fDesc').value = app ? (app.description || '') : '';
-  $('fCompose').value = app ? app.compose : 'services:\\n  app:\\n    image: ' + (app ? (app.image || 'nginx') : 'your-image') + ':\${IMAGE_VERSION}\\n    restart: unless-stopped\\n    ports:\\n      - \${PORT_BIND}:80\\n';
+  $('fCompose').value = app ? app.compose : 'services:\\n  app:\\n    image: ' + (app ? (app.image || 'nginx') : 'your-image') + ':\${IMAGE_VERSION}\\n    restart: unless-stopped\\n    ports:\\n      - \${PORT_BIND}:80\\n    networks:\\n      - openpanel-network\\nnetworks:\\n  openpanel-network:\\n    external: true\\n';
   $('paramRows').innerHTML = '';
   (app && app.params || [{ key: 'IMAGE_VERSION', label: '版本', kind: 'select', default: '', options: [], required: true }]).forEach(paramRow);
   $('tagsBox').innerHTML = '';

@@ -6,3 +6,9 @@ services:
       - ${PORT_BIND}:3001
     volumes:
       - "${MOUNT_DIR}:/app/data"
+    networks:
+      - openpanel-network
+
+networks:
+  openpanel-network:
+    external: true
