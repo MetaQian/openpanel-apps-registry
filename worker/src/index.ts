@@ -231,10 +231,12 @@ function renderHome(catalog: Catalog | null): Response {
   const rows = (catalog?.apps ?? [])
     .map((a) => {
       const vs = a.versions ?? [];
-      const vsText = vs.length
-        ? escapeHtml(vs.slice(0, 2).join(', ') + (vs.length > 2 ? ' +' + (vs.length - 2) : ''))
-        : '—';
-      return '<tr>\n        <td><code>' + escapeHtml(a.key) + '</code></td>\n        <td>' + escapeHtml(a.name ?? a.key) + '</td>\n        <td>' + escapeHtml(a.category ?? '') + '</td>\n        <td>' + escapeHtml(a.image ?? '—') + '</td>\n        <td>' + vsText + '</td>\n        <td>' + escapeHtml(a.description ?? '') + '</td>\n        <td><a href="/api/apps/' + encodeURIComponent(a.key) + '">JSON</a></td>\n      </tr>';
+      const shown = vs.slice(0, 3);
+      const vsHtml = vs.length
+        ? shown.map((v) => '<span class="tag">' + escapeHtml(v) + '</span>').join('') +
+          (vs.length > shown.length ? '<span class="tag more">+' + (vs.length - shown.length) + '</span>' : '')
+        : '<span class="dim">—</span>';
+      return '<tr>\n        <td><code>' + escapeHtml(a.key) + '</code></td>\n        <td>' + escapeHtml(a.name ?? a.key) + '</td>\n        <td>' + escapeHtml(a.category ?? '') + '</td>\n        <td>' + escapeHtml(a.image ?? '—') + '</td>\n        <td>' + vsHtml + '</td>\n        <td>' + escapeHtml(a.description ?? '') + '</td>\n        <td><a href="/api/apps/' + encodeURIComponent(a.key) + '">JSON</a></td>\n      </tr>';
     })
     .join('\n        ');
   const html = `<!doctype html>
@@ -255,6 +257,9 @@ function renderHome(catalog: Catalog | null): Response {
   tr:last-child td { border-bottom: none; }
   code { background: #f0f1f3; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
   a { color: #3370ff; text-decoration: none; }
+  .tag { display: inline-block; background: #eef1f6; color: #414d5e; border-radius: 4px; padding: 2px 8px; font-size: 12px; margin: 1px 4px 1px 0; white-space: nowrap; }
+  .tag.more { background: #e2e6ff; color: #3370ff; }
+  .dim { color: #8a919f; }
   .endpoints { margin-top: 28px; font-size: 13px; color: #646a73; }
 </style>
 </head>

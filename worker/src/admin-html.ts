@@ -32,6 +32,11 @@ export const ADMIN_HTML = `<!doctype html>
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .chip { background: #f0f1f3; border-radius: 12px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
   .chip:hover { background: #e2e6ff; }
+  .tag { display: inline-block; background: #eef1f6; color: #414d5e; border-radius: 4px; padding: 2px 8px; font-size: 12px; margin: 1px 4px 1px 0; white-space: nowrap; }
+  .tag.more { background: #e2e6ff; color: #3370ff; }
+  .tag.remove { cursor: pointer; }
+  .tag.remove:hover { background: #ffeceb; color: #d83931; }
+  .dim { color: #8a919f; }
   .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
   #msg { margin-top: 10px; }
   #msg.err { color: #d83931; }
@@ -80,7 +85,7 @@ export const ADMIN_HTML = `<!doctype html>
       <div><label>分类</label><input id="fCategory" class="wide" placeholder="如 Web / 数据库"></div>
       <div><label>仓库地址（Docker Hub）</label><input id="fImage" class="wide" placeholder="nginx 或 portainer/portainer-ce"></div>
       <div><label>主页</label><input id="fHomepage" class="wide"></div>
-      <div><label>版本列表（逗号分隔）</label><input id="fVersions" class="wide"></div>
+      <div><label>版本列表（逗号分隔）</label><input id="fVersions" class="wide"><div id="versionsChips" class="chips"></div></div>
     </div>
     <h3>描述</h3>
     <input id="fDesc" class="wide" style="width:100%">
@@ -129,8 +134,13 @@ async function loadApps() {
   const rows = cat.apps || [];
   $('stat').textContent = '共 ' + rows.length + ' 个应用';
   $('appRows').innerHTML = rows.map((a) => {
-    const versions = (a.versions || []).length;
-    return '<tr><td><code>' + esc(a.key) + '</code></td><td>' + esc(a.name || '') + '</td><td>' + esc(a.category || '') + '</td><td>' + esc(a.image || '—') + '</td><td>' + (versions ? versions + ' 个' : '—') + '</td><td>' + (a._managed ? '动态' : '内置') + '</td><td><button data-key="' + esc(a.key) + '">编辑</button></td></tr>';
+    const vs = a.versions || [];
+    const shown = vs.slice(0, 2);
+    const vsHtml = vs.length
+      ? shown.map((v) => '<span class="tag">' + esc(v) + '</span>').join('') +
+        (vs.length > shown.length ? '<span class="tag more">+' + (vs.length - shown.length) + '</span>' : '')
+      : '<span class="dim">—</span>';
+    return '<tr><td><code>' + esc(a.key) + '</code></td><td>' + esc(a.name || '') + '</td><td>' + esc(a.category || '') + '</td><td>' + esc(a.image || '—') + '</td><td>' + vsHtml + '</td><td>' + (a._managed ? '动态' : '内置') + '</td><td><button data-key="' + esc(a.key) + '">编辑</button></td></tr>';
   }).join('');
   $('appRows').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => openEditor(b.dataset.key)));
 }
@@ -176,6 +186,7 @@ function setEditor(app) {
   $('fImage').value = app ? (app.image || '') : '';
   $('fHomepage').value = app ? (app.homepage || '') : '';
   $('fVersions').value = app ? (app.versions || []).join(', ') : '';
+  renderVersionChips();
   $('fDesc').value = app ? (app.description || '') : '';
   $('fCompose').value = app ? app.compose : 'services:\\n  app:\\n    image: ' + (app ? (app.image || 'nginx') : 'your-image') + ':\${IMAGE_VERSION}\\n    restart: unless-stopped\\n    ports:\\n      - \${PORT_BIND}:80\\n';
   $('paramRows').innerHTML = '';
@@ -209,8 +220,10 @@ async function fetchDockerHub() {
     $('tagsBox').querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => {
       const cur = $('fVersions').value.split(',').map((s) => s.trim()).filter(Boolean);
       if (!cur.includes(c.textContent)) { cur.push(c.textContent); $('fVersions').value = cur.join(', '); }
+      renderVersionChips();
     }));
     if (tags.length && !$('fVersions').value) $('fVersions').value = tags.slice(0, 10).join(', ');
+    renderVersionChips();
     // 没有 IMAGE_VERSION 参数时补一个，选项用抓取到的版本
     const params = collectParams();
     if (!params.some((p) => p.key === 'IMAGE_VERSION') && tags.length) {
@@ -229,11 +242,29 @@ function collectApp() {
     description: $('fDesc').value.trim(),
     image: $('fImage').value.trim(),
     homepage: $('fHomepage').value.trim(),
-    versions: $('fVersions').value.split(',').map((s) => s.trim()).filter(Boolean),
+    versions: parseVersions(),
     params: collectParams(),
     compose: $('fCompose').value,
   };
   return app;
+}
+
+function parseVersions() {
+  return $('fVersions').value.split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+function renderVersionChips() {
+  const vs = parseVersions();
+  $('versionsChips').innerHTML = vs.length
+    ? vs.map((v) => '<span class="tag remove" title="点击移除">' + esc(v) + '</span>').join('')
+    : '<span class="dim">暂无版本</span>';
+  $('versionsChips').querySelectorAll('.tag.remove').forEach((c) => c.addEventListener('click', () => {
+    const cur = parseVersions();
+    const i = cur.indexOf(c.textContent);
+    if (i >= 0) cur.splice(i, 1);
+    $('fVersions').value = cur.join(', ');
+    renderVersionChips();
+  }));
 }
 
 async function save() {
@@ -268,6 +299,7 @@ $('addBtn').addEventListener('click', () => setEditor(null));
 $('cancelBtn').addEventListener('click', () => { $('editor').hidden = true; $('main').hidden = false; });
 $('dhFetch').addEventListener('click', fetchDockerHub);
 $('addParam').addEventListener('click', () => paramRow());
+  $('fVersions').addEventListener('input', renderVersionChips);
 $('saveBtn').addEventListener('click', save);
 
 if (TOKEN) { $('login').hidden = true; $('main').hidden = false; loadApps().catch(showLogin); }
