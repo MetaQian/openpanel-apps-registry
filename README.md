@@ -21,7 +21,7 @@ apps/<key>/
   compose.yaml  # compose 模板（${VAR} 占位符，值由安装方写入 .env）
 scripts/build-catalog.mjs  # 汇总 apps/ 生成 catalog.json
 worker/                  # Cloudflare Worker（KV 只读 API）
-.github/workflows/sync.yml  # push main 时构建 catalog 并同步到 KV + 部署 Worker
+部署走 Cloudflare 原生 Git 集成（见下），push main 自动构建
 ```
 
 ## 本地开发
@@ -35,17 +35,25 @@ npx wrangler kv key put catalog --local --path ../catalog.json --binding CATALOG
 curl http://127.0.0.1:8787/api/apps   # 验证目录
 ```
 
-## 部署（需要凭证）
+## 部署
 
-1. GitHub：创建仓库并 push 本目录（需 Personal Access Token，repo 权限）
-2. Cloudflare：
-   ```bash
-   npx wrangler login                      # 或配置 CLOUDFLARE_API_TOKEN
-   npx wrangler kv namespace create CATALOG  # 创建 KV，把 id 填进 worker/wrangler.jsonc
-   ```
-3. GitHub 仓库 Settings → Secrets 添加 `CLOUDFLARE_API_TOKEN`
-   （权限：Workers Scripts:Edit、Workers KV Storage:Edit、Account Settings:Read）
-4. push 到 main 触发 Actions 同步
+### Cloudflare 原生 Git 集成（推荐，当前在用）
+
+Workers 控制台连接本仓库（MetaQian/openpanel-apps-registry，生产分支 main），
+构建/部署在 CF 侧执行，无需任何 secret：
+
+- 构建命令：`node scripts/build-catalog.mjs`
+- 部署命令：`cd worker && npx wrangler deploy && npx wrangler kv key put catalog --path ../catalog.json --binding CATALOG --remote`
+
+push 到 main 自动构建 + 部署 Worker + 同步 KV。
+
+### 手动同步（不想等 CI 时）
+
+```bash
+node scripts/build-catalog.mjs
+npx wrangler kv key put catalog --path catalog.json --binding CATALOG --remote \
+  -c worker/wrangler.jsonc
+```
 
 手动同步（不用 Actions）：
 
