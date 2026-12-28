@@ -2,7 +2,7 @@
   "key": "uptime-kuma",
   "name": "Uptime Kuma",
   "description": "服务可用性监控",
-  "category": "工具",
+  "category": "监控",
   "homepage": "https://uptime.kuma.pet",
   "keywords": [
     "monitor",
