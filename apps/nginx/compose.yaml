@@ -6,3 +6,9 @@ services:
       - ${PORT_BIND}:80
     volumes:
       - "${MOUNT_DIR}:/usr/share/nginx/html"
+    networks:
+      - openpanel-network
+
+networks:
+  openpanel-network:
+    external: true

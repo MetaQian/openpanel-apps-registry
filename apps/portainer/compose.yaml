@@ -10,3 +10,9 @@ services:
 
 volumes:
   portainer_data:
+    networks:
+      - openpanel-network
+
+networks:
+  openpanel-network:
+    external: true

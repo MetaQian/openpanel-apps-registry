@@ -8,3 +8,9 @@ services:
       - ${PORT_BIND}:3306
     volumes:
       - "${MOUNT_DIR}:/var/lib/mysql"
+    networks:
+      - openpanel-network
+
+networks:
+  openpanel-network:
+    external: true
