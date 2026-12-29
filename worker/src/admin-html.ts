@@ -12,13 +12,16 @@ export const ADMIN_HTML = `<!doctype html>
   h3 { font-size: 14px; margin: 18px 0 8px; }
   .panel { background: #fff; border-radius: 8px; padding: 18px; box-shadow: 0 1px 2px rgba(0,0,0,.06); margin-bottom: 16px; }
   .tableWrap { overflow-x: auto; }
+  .tableWrap::-webkit-scrollbar { height: 8px; }
+  .tableWrap::-webkit-scrollbar-thumb { background: #cdd0d4; border-radius: 4px; }
+  .tableWrap::-webkit-scrollbar-track { background: transparent; }
   table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
   th, td { text-align: left; padding: 9px 12px; font-size: 13px; border-bottom: 1px solid #e8eaed; vertical-align: middle; white-space: nowrap; }
   th { background: #f0f1f3; font-weight: 600; }
   tbody tr:nth-child(even) { background: #fafbfd; }
   tbody tr:hover { background: #f2f6ff; }
   tr:last-child td { border-bottom: none; }
-  .repo { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .repo { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   code { background: #f0f1f3; padding: 2px 6px; border-radius: 4px; font-size: 12px; }
   button { font-size: 13px; padding: 6px 14px; border-radius: 6px; border: 1px solid #d0d3d6; background: #fff; cursor: pointer; }
   button.primary { background: #3370ff; border-color: #3370ff; color: #fff; }

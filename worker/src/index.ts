@@ -360,7 +360,7 @@ function renderHome(catalog: Catalog | null, categories: string[] = []): Respons
           (vs.length > shown.length ? '<span class="tag more">+' + (vs.length - shown.length) + '</span>' : '')
         : '<span class="dim">—</span>';
       const desc = a.description ?? '';
-      return '<tr data-category="' + escapeHtml((a.category ?? '').trim()) + '">\n        <td><code>' + escapeHtml(a.key) + '</code></td>\n        <td>' + escapeHtml(a.name ?? a.key) + '</td>\n        <td>' + escapeHtml(a.category ?? '') + '</td>\n        <td>' + escapeHtml(a.image ?? '—') + '</td>\n        <td>' + vsHtml + '</td>\n        <td><div class="desc" title="' + escapeHtml(desc) + '">' + escapeHtml(desc) + '</div></td>\n        <td><a href="/api/apps/' + encodeURIComponent(a.key) + '">JSON</a></td>\n      </tr>';
+      return '<tr data-category="' + escapeHtml((a.category ?? '').trim()) + '">\n        <td><code>' + escapeHtml(a.key) + '</code></td>\n        <td>' + escapeHtml(a.name ?? a.key) + '</td>\n        <td>' + escapeHtml(a.category ?? '') + '</td>\n        <td><div class="repo" title="' + escapeHtml(a.image ?? '') + '">' + escapeHtml(a.image ?? '—') + '</div></td>\n        <td>' + vsHtml + '</td>\n        <td><div class="desc" title="' + escapeHtml(desc) + '">' + escapeHtml(desc) + '</div></td>\n        <td><a href="/api/apps/' + encodeURIComponent(a.key) + '">JSON</a></td>\n      </tr>';
     })
     .join('\n        ');
   const html = `<!doctype html>
@@ -371,23 +371,27 @@ function renderHome(catalog: Catalog | null, categories: string[] = []): Respons
 <title>OpenPanel 应用仓库</title>
 <style>
   body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; margin: 0; background: #f6f7f9; color: #1f2329; }
-  .wrap { max-width: 1020px; margin: 0 auto; padding: 32px 20px 64px; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 32px 20px 64px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   .meta { color: #646a73; font-size: 13px; margin-bottom: 24px; }
   .meta a { color: #3370ff; text-decoration: none; margin-left: 8px; }
   .tableWrap { overflow-x: auto; background: #fff; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .tableWrap::-webkit-scrollbar { height: 8px; }
+  .tableWrap::-webkit-scrollbar-thumb { background: #cdd0d4; border-radius: 4px; }
+  .tableWrap::-webkit-scrollbar-track { background: transparent; }
   table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 10px 14px; font-size: 14px; border-bottom: 1px solid #e8eaed; white-space: nowrap; }
+  th, td { text-align: left; padding: 9px 12px; font-size: 14px; border-bottom: 1px solid #e8eaed; white-space: nowrap; }
   th { background: #f0f1f3; font-weight: 600; }
   tbody tr:nth-child(even) { background: #fafbfd; }
   tbody tr:hover { background: #f2f6ff; }
   tr:last-child td { border-bottom: none; }
-  .desc { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .desc { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   code { background: #f0f1f3; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
   a { color: #3370ff; text-decoration: none; }
-  .tag { display: inline-block; background: #eef1f6; color: #414d5e; border-radius: 4px; padding: 2px 8px; font-size: 12px; margin: 1px 4px 1px 0; white-space: nowrap; }
+  .tag { display: inline-block; background: #eef1f6; color: #414d5e; border-radius: 4px; padding: 2px 6px; font-size: 11px; margin: 1px 3px 1px 0; white-space: nowrap; }
   .tag.more { background: #e2e6ff; color: #3370ff; }
   .dim { color: #8a919f; }
+  .repo { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .catnav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
   .catnav button { border: 1px solid #d0d3d6; background: #fff; border-radius: 16px; padding: 4px 14px; font-size: 13px; cursor: pointer; color: #1f2329; font-family: inherit; }
   .catnav button:hover { border-color: #3370ff; color: #3370ff; }
