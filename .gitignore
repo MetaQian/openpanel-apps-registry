@@ -3,3 +3,4 @@ worker/.wrangler/
 catalog.json
 worker/dist/
 .DS_Store
+.dev.vars

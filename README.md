@@ -72,9 +72,21 @@ npx wrangler kv key put catalog --path ../catalog.json --binding CATALOG --remot
 | `GET /api/apps` | 应用目录（含 compose 模板与参数定义） |
 | `GET /api/apps/<key>` | 单个应用详情 |
 | `GET /api/apps/<key>/versions` | 多版本列表（基线 + Docker Hub 合并） |
+| `GET /api/categories` | 分类列表（顺序即导航栏顺序） |
+| `POST /api/categories` | 添加分类（需 Bearer ADMIN_TOKEN） |
+| `POST /api/categories/rename` | 分类改名并同步应用分类 |
+| `DELETE /api/categories/<name>` | 删除分类（使用中的应用归入「其他」） |
+| `PATCH /api/categories` | 调整分类顺序 |
 | `GET /api/dockerhub/search?q=` | Docker Hub 镜像搜索 |
 | `GET /api/dockerhub/repo/<ns>/<name>` | Docker Hub 镜像信息 + tag 列表 |
 | `POST /api/apps` | 新增软件（需 Bearer ADMIN_TOKEN） |
 | `PATCH /api/apps/<key>` | 修改软件信息（需 Bearer ADMIN_TOKEN） |
 
-管理后台：`/admin`（新增 / 编辑软件，默认从 Docker Hub 获取数据）。
+管理后台：`/admin`（新增 / 编辑软件、分类管理，默认从 Docker Hub 获取数据）。
+
+## 分类
+
+分类是导航栏式管理的一等实体：`catalog.json` 携带默认分类顺序，管理后台的改动
+存入 KV `categories` 键（写操作需 ADMIN_TOKEN）。改名 / 删除分类会同步更新应用
+分类（内置应用物化为 overrides，转为动态管理）；新增应用时使用不存在的分类会
+自动登记。详见 [docs/SCHEMA.md](docs/SCHEMA.md)。

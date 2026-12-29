@@ -43,6 +43,15 @@ export const ADMIN_HTML = `<!doctype html>
   #msg.ok { color: #2ea121; }
   .param-table td { padding: 6px 8px; }
   .param-table input, .param-table select { width: 100%; }
+  .catbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .catItem { display: inline-flex; align-items: center; gap: 4px; background: #f0f1f3; border: 1px solid #e2e4e8; border-radius: 6px; padding: 3px 8px; font-size: 13px; }
+  .catItem .catName { cursor: pointer; font-weight: 600; padding: 0 2px; }
+  .catItem .catName:hover { color: #3370ff; }
+  .catCount { background: #fff; border: 1px solid #e2e4e8; border-radius: 8px; padding: 0 6px; font-size: 11px; color: #646a73; }
+  .catItem button { padding: 1px 7px; font-size: 12px; }
+  .catRenameInput { width: 130px; }
+  .muted.err { color: #d83931; }
+  .muted.ok { color: #2ea121; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -63,6 +72,18 @@ export const ADMIN_HTML = `<!doctype html>
       <button id="addBtn" class="primary">新增软件</button>
       <span id="stat" class="muted"></span>
     </div>
+    <div class="panel">
+      <h2>分类管理</h2>
+      <div class="muted">分类以导航栏方式展示：点名称改名，‹ › 调整顺序，删 删除。改名 / 删除会同步更新应用的分类（内置应用将转为动态管理）。</div>
+      <div class="catbar" id="catBar"></div>
+      <div style="margin-top:10px"><button id="catAddShow">＋ 添加分类</button></div>
+      <div id="catAddRow" class="row" style="margin:10px 0 0" hidden>
+        <div><label>新分类名称</label><input id="catAddInput" class="wide" placeholder="如 AI / 面板"></div>
+        <button id="catAddOk" class="primary">添加</button>
+        <button id="catAddCancel">取消</button>
+      </div>
+      <div id="catMsg" class="muted" style="margin-top:8px"></div>
+    </div>
     <table>
       <thead><tr><th>key</th><th>名称</th><th>分类</th><th>仓库</th><th>版本</th><th>来源</th><th></th></tr></thead>
       <tbody id="appRows"></tbody>
@@ -82,7 +103,18 @@ export const ADMIN_HTML = `<!doctype html>
     <div class="grid">
       <div><label>key（小写字母/数字/短横线）</label><input id="fKey" class="wide"></div>
       <div><label>名称</label><input id="fName" class="wide"></div>
-      <div><label>分类</label><input id="fCategory" class="wide" placeholder="如 Web / 数据库"></div>
+      <div>
+        <label>分类</label>
+        <div style="display:flex;gap:6px">
+          <select id="fCategory" class="wide" style="flex:1"></select>
+          <button id="addCatBtn" title="添加新分类">＋</button>
+        </div>
+        <div id="newCatRow" style="display:flex;gap:6px;margin-top:6px" hidden>
+          <input id="newCatInput" class="wide" placeholder="新分类名称" style="flex:1">
+          <button id="newCatOk" class="primary">添加</button>
+          <button id="newCatCancel">取消</button>
+        </div>
+      </div>
       <div><label>仓库地址（Docker Hub）</label><input id="fImage" class="wide" placeholder="nginx 或 portainer/portainer-ce"></div>
       <div><label>主页</label><input id="fHomepage" class="wide"></div>
       <div><label>版本列表（逗号分隔）</label><input id="fVersions" class="wide"><div id="versionsChips" class="chips"></div></div>
@@ -111,6 +143,8 @@ export const ADMIN_HTML = `<!doctype html>
 <script>
 let TOKEN = sessionStorage.getItem('op_admin_token') || '';
 let editingKey = null; // null=新增, string=编辑
+let APPS = []; // 当前应用列表（分类计数用）
+let CATEGORIES = []; // 分类列表（导航栏顺序）
 
 const $ = (id) => document.getElementById(id);
 
@@ -132,6 +166,7 @@ function showLogin() { $('login').hidden = false; $('main').hidden = true; $('ed
 async function loadApps() {
   const cat = await api('/api/apps');
   const rows = cat.apps || [];
+  APPS = rows;
   $('stat').textContent = '共 ' + rows.length + ' 个应用';
   $('appRows').innerHTML = rows.map((a) => {
     const vs = a.versions || [];
@@ -182,7 +217,9 @@ function setEditor(app) {
   $('fKey').value = app ? app.key : '';
   $('fKey').disabled = !!app;
   $('fName').value = app ? (app.name || '') : '';
-  $('fCategory').value = app ? (app.category || '') : '';
+  renderCategoryOptions(app ? app.category || '' : '');
+  $('newCatRow').hidden = true;
+  $('newCatInput').value = '';
   $('fImage').value = app ? (app.image || '') : '';
   $('fHomepage').value = app ? (app.homepage || '') : '';
   $('fVersions').value = app ? (app.versions || []).join(', ') : '';
@@ -284,6 +321,167 @@ async function save() {
 
 function flash(text, isErr) { const m = $('msg'); m.textContent = text; m.className = isErr ? 'err' : 'ok'; }
 
+// ---------- 分类管理 ----------
+
+function catFlash(text, isErr) {
+  const m = $('catMsg');
+  m.textContent = text || '';
+  m.className = 'muted' + (isErr ? ' err' : text ? ' ok' : '');
+}
+
+async function loadCategories() {
+  try {
+    const res = await api('/api/categories');
+    CATEGORIES = res.categories || [];
+  } catch (e) {
+    CATEGORIES = [];
+  }
+  renderCatBar();
+}
+
+function renderCatBar() {
+  const bar = $('catBar');
+  bar.innerHTML = '';
+  if (!CATEGORIES.length) {
+    const dim = document.createElement('span');
+    dim.className = 'dim';
+    dim.textContent = '暂无分类，点击下方按钮添加';
+    bar.appendChild(dim);
+  }
+  CATEGORIES.forEach((name, i) => {
+    const used = APPS.filter((a) => (a.category || '').trim() === name).length;
+    const item = document.createElement('span');
+    item.className = 'catItem';
+    item.innerHTML =
+      '<button class="catMove" data-d="-1"' + (i === 0 ? ' disabled' : '') + ' title="前移">‹</button>' +
+      '<b class="catName" title="点击改名">' + esc(name) + '</b>' +
+      '<span class="catCount" title="使用该分类的应用数">' + used + '</span>' +
+      '<button class="catDel danger" title="删除分类">删</button>' +
+      '<button class="catMove" data-d="1"' + (i === CATEGORIES.length - 1 ? ' disabled' : '') + ' title="后移">›</button>';
+    item.querySelector('.catName').addEventListener('click', () => startRename(item, name));
+    item.querySelector('.catDel').addEventListener('click', () => void deleteCategory(name, used));
+    item.querySelectorAll('.catMove').forEach((b) =>
+      b.addEventListener('click', () => void moveCategory(i, i + Number(b.getAttribute('data-d'))))
+    );
+    bar.appendChild(item);
+  });
+}
+
+function startRename(item, name) {
+  item.innerHTML =
+    '<input class="catRenameInput" value="' + esc(name) + '">' +
+    '<button class="primary catOk">确定</button>' +
+    '<button class="catCancel">取消</button>';
+  const input = item.querySelector('.catRenameInput');
+  input.focus();
+  input.select();
+  const commit = () => {
+    const to = input.value.trim();
+    if (!to || to === name) { renderCatBar(); return; }
+    void doRename(name, to);
+  };
+  item.querySelector('.catOk').addEventListener('click', commit);
+  item.querySelector('.catCancel').addEventListener('click', () => renderCatBar());
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') commit();
+    if (e.key === 'Escape') renderCatBar();
+  });
+}
+
+async function doRename(from, to) {
+  const used = APPS.filter((a) => (a.category || '').trim() === from).length;
+  if (used && !confirm('分类「' + from + '」下有 ' + used + ' 个应用，将同步改为「' + to + '」；内置应用会转为动态管理。继续？')) {
+    renderCatBar();
+    return;
+  }
+  try {
+    const res = await api('/api/categories/rename', { method: 'POST', body: JSON.stringify({ from: from, to: to }) });
+    catFlash('已改名' + (res.moved ? '，同步 ' + res.moved + ' 个应用' : ''), false);
+    if (res.moved) await loadApps();
+    await loadCategories();
+  } catch (e) {
+    catFlash(e.message, true);
+    renderCatBar();
+  }
+}
+
+async function deleteCategory(name, used) {
+  const tip = used
+    ? '分类「' + name + '」下有 ' + used + ' 个应用，删除后这些应用归入「其他」；内置应用会转为动态管理。确认删除？'
+    : '确认删除分类「' + name + '」？';
+  if (!confirm(tip)) return;
+  try {
+    const res = await api('/api/categories/' + encodeURIComponent(name), { method: 'DELETE' });
+    catFlash('已删除' + (res.moved ? '，' + res.moved + ' 个应用归入「其他」' : ''), false);
+    if (res.moved) await loadApps();
+    await loadCategories();
+  } catch (e) {
+    catFlash(e.message, true);
+  }
+}
+
+async function moveCategory(from, to) {
+  if (to < 0 || to >= CATEGORIES.length || from === to) return;
+  const next = CATEGORIES.slice();
+  const m = next.splice(from, 1)[0];
+  next.splice(to, 0, m);
+  try {
+    await api('/api/categories', { method: 'PATCH', body: JSON.stringify({ categories: next }) });
+    await loadCategories();
+  } catch (e) {
+    catFlash(e.message, true);
+  }
+}
+
+function showCatAdd(show) {
+  $('catAddRow').hidden = !show;
+  $('catAddShow').hidden = show;
+  if (show) { $('catAddInput').value = ''; $('catAddInput').focus(); }
+}
+
+async function addCategory() {
+  const name = $('catAddInput').value.trim();
+  if (!name) return;
+  try {
+    await api('/api/categories', { method: 'POST', body: JSON.stringify({ name: name }) });
+    catFlash('已添加分类「' + name + '」', false);
+    showCatAdd(false);
+    await loadCategories();
+  } catch (e) {
+    catFlash(e.message, true);
+  }
+}
+
+function renderCategoryOptions(selected) {
+  const sel = $('fCategory');
+  sel.innerHTML = '';
+  const addOpt = (v, t) => {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = t;
+    if (v === selected) o.selected = true;
+    sel.appendChild(o);
+  };
+  addOpt('', '（未分类）');
+  if (selected && CATEGORIES.indexOf(selected) === -1) addOpt(selected, selected);
+  CATEGORIES.forEach((c) => addOpt(c, c));
+}
+
+async function editorAddCategory() {
+  const name = $('newCatInput').value.trim();
+  if (!name) return;
+  try {
+    await api('/api/categories', { method: 'POST', body: JSON.stringify({ name: name }) });
+    await loadCategories();
+    renderCategoryOptions(name);
+    $('fCategory').value = name;
+    $('newCatRow').hidden = true;
+    flash('已添加分类「' + name + '」', false);
+  } catch (e) {
+    flash(e.message, true);
+  }
+}
+
 $('loginBtn').addEventListener('click', async () => {
   TOKEN = $('token').value.trim();
   if (!TOKEN) return;
@@ -292,6 +490,7 @@ $('loginBtn').addEventListener('click', async () => {
     $('login').hidden = true;
     $('main').hidden = false;
     await loadApps();
+    await loadCategories();
   } catch (e) { showLogin(); flash(e.message, true); }
 });
 
@@ -299,10 +498,22 @@ $('addBtn').addEventListener('click', () => setEditor(null));
 $('cancelBtn').addEventListener('click', () => { $('editor').hidden = true; $('main').hidden = false; });
 $('dhFetch').addEventListener('click', fetchDockerHub);
 $('addParam').addEventListener('click', () => paramRow());
-  $('fVersions').addEventListener('input', renderVersionChips);
+$('fVersions').addEventListener('input', renderVersionChips);
 $('saveBtn').addEventListener('click', save);
+$('catAddShow').addEventListener('click', () => showCatAdd(true));
+$('catAddOk').addEventListener('click', () => void addCategory());
+$('catAddCancel').addEventListener('click', () => showCatAdd(false));
+$('catAddInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') void addCategory(); });
+$('addCatBtn').addEventListener('click', () => {
+  const row = $('newCatRow');
+  row.hidden = !row.hidden;
+  if (!row.hidden) { $('newCatInput').value = ''; $('newCatInput').focus(); }
+});
+$('newCatOk').addEventListener('click', () => void editorAddCategory());
+$('newCatCancel').addEventListener('click', () => { $('newCatRow').hidden = true; });
+$('newCatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') void editorAddCategory(); });
 
-if (TOKEN) { $('login').hidden = true; $('main').hidden = false; loadApps().catch(showLogin); }
+if (TOKEN) { $('login').hidden = true; $('main').hidden = false; loadApps().then(() => loadCategories()).catch(showLogin); }
 </script>
 </body>
 </html>`;

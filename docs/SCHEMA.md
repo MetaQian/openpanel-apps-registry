@@ -48,3 +48,23 @@ Docker Hub 代理（只读，供管理后台取数）：
 - `GET /api/dockerhub/repo/<ns>/<name>` 镜像信息 + 最近 30 个 tag
 
 Docker Hub 对 Cloudflare 出口 IP 限流时，Worker 自动回退到 KV 缓存（`dh-cache`，6 小时新鲜度）。
+
+## 分类管理
+
+分类以导航栏方式展示和管理，是独立于应用的实体：
+
+- `catalog.json` 携带 `categories` 数组（默认顺序，由 `scripts/build-catalog.mjs` 生成）；
+- 管理后台的改动写入 KV `categories` 键（字符串数组，顺序即导航栏顺序）；
+- KV 缺失时按「基线 categories → 应用现有分类」推导，只读不写回。
+
+接口（写操作需 `Authorization: Bearer <ADMIN_TOKEN>`）：
+
+- `GET /api/categories` 分类列表
+- `POST /api/categories` `{ name }` 添加分类（重名 409）
+- `POST /api/categories/rename` `{ from, to }` 改名，并同步更新应用的分类
+- `DELETE /api/categories/<name>` 删除分类，使用中的应用归入「其他」（category 置空）
+- `PATCH /api/categories` `{ categories }` 仅调整顺序（集合须与现有一致）
+
+同步规则：改名 / 删除会更新动态应用（overrides）的分类；内置应用无法直接修改，
+会物化为 overrides（转为动态管理，带 `_managed: true`）。新增 / 修改应用时
+（`POST /api/apps`、`PATCH /api/apps/<key>`）使用不存在的分类会自动登记到分类列表。
