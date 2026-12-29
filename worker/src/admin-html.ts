@@ -52,6 +52,11 @@ export const ADMIN_HTML = `<!doctype html>
   .catRenameInput { width: 130px; }
   .muted.err { color: #d83931; }
   .muted.ok { color: #2ea121; }
+  .modalMask { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 100; }
+  .modalBox { background: #fff; border-radius: 8px; padding: 20px; width: 440px; max-width: calc(100vw - 40px); box-shadow: 0 8px 32px rgba(0,0,0,.25); }
+  .modalBox h3 { margin: 0 0 10px; font-size: 15px; }
+  .modalBox .muted { line-height: 1.7; margin-bottom: 16px; }
+  .modalActions { display: flex; gap: 8px; justify-content: flex-end; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -74,7 +79,7 @@ export const ADMIN_HTML = `<!doctype html>
     </div>
     <div class="panel">
       <h2>分类管理</h2>
-      <div class="muted">分类以导航栏方式展示：点名称改名，‹ › 调整顺序，删 删除。改名 / 删除会同步更新应用的分类（内置应用将转为动态管理）。</div>
+      <div class="muted">分类以导航栏方式展示：点名称改名，‹ › 调整顺序，删 删除。删除及影响应用的改名都会弹出二次确认；改名 / 删除会同步更新应用的分类（内置应用将转为动态管理）。</div>
       <div class="catbar" id="catBar"></div>
       <div style="margin-top:10px"><button id="catAddShow">＋ 添加分类</button></div>
       <div id="catAddRow" class="row" style="margin:10px 0 0" hidden>
@@ -137,6 +142,17 @@ export const ADMIN_HTML = `<!doctype html>
       <button id="cancelBtn">取消</button>
     </div>
     <div id="msg" class="muted"></div>
+  </div>
+
+  <div id="modal" class="modalMask" hidden>
+    <div class="modalBox">
+      <h3 id="mTitle">请确认</h3>
+      <div id="mBody" class="muted"></div>
+      <div class="modalActions">
+        <button id="mCancel">取消</button>
+        <button id="mOk" class="danger">确认</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -237,6 +253,7 @@ function setEditor(app) {
 
 async function openEditor(key) {
   try {
+    await ensureCategories();
     const app = await api('/api/apps/' + encodeURIComponent(key));
     setEditor(app);
   } catch (e) { flash(e.message, true); }
@@ -335,8 +352,31 @@ async function loadCategories() {
     CATEGORIES = res.categories || [];
   } catch (e) {
     CATEGORIES = [];
+    catFlash('分类加载失败：' + e.message + '，请刷新重试', true);
   }
   renderCatBar();
+}
+
+// 页面内二次确认弹窗（替代 window.confirm，避免误触/一键回车确认）
+function confirmModal(opts) {
+  return new Promise((resolve) => {
+    $('mTitle').textContent = opts.title || '请确认';
+    $('mBody').innerHTML = opts.body || '';
+    const ok = $('mOk');
+    ok.textContent = opts.okText || '确认';
+    ok.className = opts.danger === false ? 'primary' : 'danger';
+    $('modal').hidden = false;
+    const cleanup = (v) => {
+      $('modal').hidden = true;
+      ok.removeEventListener('click', onOk);
+      $('mCancel').removeEventListener('click', onNo);
+      resolve(v);
+    };
+    const onOk = () => cleanup(true);
+    const onNo = () => cleanup(false);
+    ok.addEventListener('click', onOk);
+    $('mCancel').addEventListener('click', onNo);
+  });
 }
 
 function renderCatBar() {
@@ -389,10 +429,19 @@ function startRename(item, name) {
 }
 
 async function doRename(from, to) {
-  const used = APPS.filter((a) => (a.category || '').trim() === from).length;
-  if (used && !confirm('分类「' + from + '」下有 ' + used + ' 个应用，将同步改为「' + to + '」；内置应用会转为动态管理。继续？')) {
-    renderCatBar();
-    return;
+  const affected = APPS.filter((a) => (a.category || '').trim() === from);
+  if (affected.length) {
+    const ok = await confirmModal({
+      title: '重命名分类',
+      body:
+        '「' + esc(from) + '」下有 ' + affected.length + ' 个应用：' +
+        affected.map((a) => esc(a.name || a.key)).join('、') +
+        '<br>改名后这些应用将同步归入「' + esc(to) + '」，其中的内置应用会转为动态管理。' +
+        '<br><br>确定要改名吗？',
+      okText: '确认改名',
+      danger: false,
+    });
+    if (!ok) { renderCatBar(); return; }
   }
   try {
     const res = await api('/api/categories/rename', { method: 'POST', body: JSON.stringify({ from: from, to: to }) });
@@ -406,10 +455,17 @@ async function doRename(from, to) {
 }
 
 async function deleteCategory(name, used) {
-  const tip = used
-    ? '分类「' + name + '」下有 ' + used + ' 个应用，删除后这些应用归入「其他」；内置应用会转为动态管理。确认删除？'
-    : '确认删除分类「' + name + '」？';
-  if (!confirm(tip)) return;
+  const affected = APPS.filter((a) => (a.category || '').trim() === name);
+  let body = '此操作会立即把「' + esc(name) + '」从分类导航中移除。删除后如需恢复，需要重新添加该分类，并重新调整顺序与应用归类。';
+  if (affected.length) {
+    body +=
+      '<br><br>该分类下有 ' + affected.length + ' 个应用：' +
+      affected.map((a) => esc(a.name || a.key)).join('、') +
+      '<br>删除后这些应用将归入「其他」，其中的内置应用会转为动态管理。';
+  }
+  body += '<br><br>确定要删除吗？';
+  const ok = await confirmModal({ title: '删除分类', body: body, okText: '确认删除' });
+  if (!ok) return;
   try {
     const res = await api('/api/categories/' + encodeURIComponent(name), { method: 'DELETE' });
     catFlash('已删除' + (res.moved ? '，' + res.moved + ' 个应用归入「其他」' : ''), false);
@@ -463,8 +519,19 @@ function renderCategoryOptions(selected) {
     sel.appendChild(o);
   };
   addOpt('', '（未分类）');
+  if (!CATEGORIES.length) {
+    const hint = document.createElement('option');
+    hint.textContent = '（暂无分类，可在「分类管理」中添加）';
+    hint.disabled = true;
+    sel.appendChild(hint);
+  }
   if (selected && CATEGORIES.indexOf(selected) === -1) addOpt(selected, selected);
   CATEGORIES.forEach((c) => addOpt(c, c));
+}
+
+// 打开编辑器前确保分类已加载（避免下拉为空）
+async function ensureCategories() {
+  if (!CATEGORIES.length) await loadCategories();
 }
 
 async function editorAddCategory() {
@@ -494,7 +561,7 @@ $('loginBtn').addEventListener('click', async () => {
   } catch (e) { showLogin(); flash(e.message, true); }
 });
 
-$('addBtn').addEventListener('click', () => setEditor(null));
+$('addBtn').addEventListener('click', async () => { await ensureCategories(); setEditor(null); });
 $('cancelBtn').addEventListener('click', () => { $('editor').hidden = true; $('main').hidden = false; });
 $('dhFetch').addEventListener('click', fetchDockerHub);
 $('addParam').addEventListener('click', () => paramRow());
