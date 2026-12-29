@@ -25,17 +25,11 @@ const apps = readdirSync(appsDir, { withFileTypes: true })
   })
   .sort((a, b) => a.key.localeCompare(b.key));
 
-// 分类默认顺序（与 OpenPanel 商店子导航一致）；未列出的分类按字典序排在后面
-const DEFAULT_CATEGORY_ORDER = ['数据库', 'Web', '监控', '工具'];
-
+// 分类按拼音首字母自动排序（与 Worker 端 localeCompare('zh') 一致），不支持手动调序
 function buildCategories(apps) {
-  const cats = Array.from(new Set(apps.map((a) => a.category).filter(Boolean)));
-  return [
-    ...DEFAULT_CATEGORY_ORDER.filter((c) => cats.includes(c)),
-    ...cats
-      .filter((c) => !DEFAULT_CATEGORY_ORDER.includes(c))
-      .sort((a, b) => a.localeCompare(b, 'zh')),
-  ];
+  return Array.from(new Set(apps.map((a) => a.category).filter(Boolean))).sort((a, b) =>
+    a.localeCompare(b, 'zh'),
+  );
 }
 
 const catalog = {

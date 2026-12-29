@@ -11,10 +11,14 @@ export const ADMIN_HTML = `<!doctype html>
   h2 { font-size: 16px; margin: 0 0 12px; }
   h3 { font-size: 14px; margin: 18px 0 8px; }
   .panel { background: #fff; border-radius: 8px; padding: 18px; box-shadow: 0 1px 2px rgba(0,0,0,.06); margin-bottom: 16px; }
+  .tableWrap { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
-  th, td { text-align: left; padding: 9px 12px; font-size: 13px; border-bottom: 1px solid #e8eaed; vertical-align: top; }
+  th, td { text-align: left; padding: 9px 12px; font-size: 13px; border-bottom: 1px solid #e8eaed; vertical-align: middle; white-space: nowrap; }
   th { background: #f0f1f3; font-weight: 600; }
+  tbody tr:nth-child(even) { background: #fafbfd; }
+  tbody tr:hover { background: #f2f6ff; }
   tr:last-child td { border-bottom: none; }
+  .repo { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   code { background: #f0f1f3; padding: 2px 6px; border-radius: 4px; font-size: 12px; }
   button { font-size: 13px; padding: 6px 14px; border-radius: 6px; border: 1px solid #d0d3d6; background: #fff; cursor: pointer; }
   button.primary { background: #3370ff; border-color: #3370ff; color: #fff; }
@@ -79,7 +83,7 @@ export const ADMIN_HTML = `<!doctype html>
     </div>
     <div class="panel">
       <h2>分类管理</h2>
-      <div class="muted">分类以导航栏方式展示：点名称改名，‹ › 调整顺序，删 删除。删除及影响应用的改名都会弹出二次确认；改名 / 删除会同步更新应用的分类（内置应用将转为动态管理）。</div>
+      <div class="muted">分类按拼音首字母自动排序：点名称改名，删 删除。删除及影响应用的改名都会弹出二次确认；改名 / 删除会同步更新应用的分类（内置应用将转为动态管理）。</div>
       <div class="catbar" id="catBar"></div>
       <div style="margin-top:10px"><button id="catAddShow">＋ 添加分类</button></div>
       <div id="catAddRow" class="row" style="margin:10px 0 0" hidden>
@@ -89,10 +93,12 @@ export const ADMIN_HTML = `<!doctype html>
       </div>
       <div id="catMsg" class="muted" style="margin-top:8px"></div>
     </div>
+    <div class="tableWrap">
     <table>
       <thead><tr><th>key</th><th>名称</th><th>分类</th><th>仓库</th><th>版本</th><th>来源</th><th></th></tr></thead>
       <tbody id="appRows"></tbody>
     </table>
+    </div>
   </div>
 
   <div id="editor" class="panel" hidden>
@@ -191,7 +197,7 @@ async function loadApps() {
       ? shown.map((v) => '<span class="tag">' + esc(v) + '</span>').join('') +
         (vs.length > shown.length ? '<span class="tag more">+' + (vs.length - shown.length) + '</span>' : '')
       : '<span class="dim">—</span>';
-    return '<tr><td><code>' + esc(a.key) + '</code></td><td>' + esc(a.name || '') + '</td><td>' + esc(a.category || '') + '</td><td>' + esc(a.image || '—') + '</td><td>' + vsHtml + '</td><td>' + (a._managed ? '动态' : '内置') + '</td><td><button data-key="' + esc(a.key) + '">编辑</button></td></tr>';
+    return '<tr><td><code>' + esc(a.key) + '</code></td><td>' + esc(a.name || '') + '</td><td>' + esc(a.category || '') + '</td><td><div class="repo" title="' + esc(a.image || '') + '">' + esc(a.image || '—') + '</div></td><td>' + vsHtml + '</td><td>' + (a._managed ? '动态' : '内置') + '</td><td><button data-key="' + esc(a.key) + '">编辑</button></td></tr>';
   }).join('');
   $('appRows').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => openEditor(b.dataset.key)));
 }
@@ -393,16 +399,11 @@ function renderCatBar() {
     const item = document.createElement('span');
     item.className = 'catItem';
     item.innerHTML =
-      '<button class="catMove" data-d="-1"' + (i === 0 ? ' disabled' : '') + ' title="前移">‹</button>' +
       '<b class="catName" title="点击改名">' + esc(name) + '</b>' +
       '<span class="catCount" title="使用该分类的应用数">' + used + '</span>' +
-      '<button class="catDel danger" title="删除分类">删</button>' +
-      '<button class="catMove" data-d="1"' + (i === CATEGORIES.length - 1 ? ' disabled' : '') + ' title="后移">›</button>';
+      '<button class="catDel danger" title="删除分类">删</button>';
     item.querySelector('.catName').addEventListener('click', () => startRename(item, name));
     item.querySelector('.catDel').addEventListener('click', () => void deleteCategory(name, used));
-    item.querySelectorAll('.catMove').forEach((b) =>
-      b.addEventListener('click', () => void moveCategory(i, i + Number(b.getAttribute('data-d'))))
-    );
     bar.appendChild(item);
   });
 }
@@ -470,19 +471,6 @@ async function deleteCategory(name, used) {
     const res = await api('/api/categories/' + encodeURIComponent(name), { method: 'DELETE' });
     catFlash('已删除' + (res.moved ? '，' + res.moved + ' 个应用归入「其他」' : ''), false);
     if (res.moved) await loadApps();
-    await loadCategories();
-  } catch (e) {
-    catFlash(e.message, true);
-  }
-}
-
-async function moveCategory(from, to) {
-  if (to < 0 || to >= CATEGORIES.length || from === to) return;
-  const next = CATEGORIES.slice();
-  const m = next.splice(from, 1)[0];
-  next.splice(to, 0, m);
-  try {
-    await api('/api/categories', { method: 'PATCH', body: JSON.stringify({ categories: next }) });
     await loadCategories();
   } catch (e) {
     catFlash(e.message, true);

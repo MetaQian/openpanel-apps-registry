@@ -117,10 +117,15 @@ function parseCategoryList(raw: string | null): string[] | null {
   }
 }
 
+// 分类顺序固定：按首字母（拼音）自动排序，不支持手动调序
+function sortCategories(list: string[]): string[] {
+  return list.slice().sort((a, b) => a.localeCompare(b, 'zh'));
+}
+
 // 分类列表：优先 KV categories；缺失时按「基线 categories → 应用现有分类」推导（只读不写回）
 async function loadCategories(env: Env): Promise<string[]> {
   const stored = parseCategoryList(await env.CATALOG.get('categories'));
-  if (stored) return stored;
+  if (stored) return sortCategories(stored);
   const base = await loadBaseline(env);
   const overrides = await loadOverrides(env);
   const list: string[] = [];
@@ -131,11 +136,11 @@ async function loadCategories(env: Env): Promise<string[]> {
   for (const c of base?.categories ?? []) push(c);
   for (const a of base?.apps ?? []) push(a.category);
   for (const a of Object.values(overrides)) push(a.category);
-  return list;
+  return sortCategories(list);
 }
 
 async function saveCategories(env: Env, list: string[]): Promise<void> {
-  await env.CATALOG.put('categories', JSON.stringify(list));
+  await env.CATALOG.put('categories', JSON.stringify(sortCategories(list)));
 }
 
 // 应用写入遇到新分类时自动登记，保证分类列表始终是应用分类的超集
@@ -349,12 +354,13 @@ function renderHome(catalog: Catalog | null, categories: string[] = []): Respons
   const rows = apps
     .map((a) => {
       const vs = a.versions ?? [];
-      const shown = vs.slice(0, 3);
+      const shown = vs.slice(0, 2);
       const vsHtml = vs.length
         ? shown.map((v) => '<span class="tag">' + escapeHtml(v) + '</span>').join('') +
           (vs.length > shown.length ? '<span class="tag more">+' + (vs.length - shown.length) + '</span>' : '')
         : '<span class="dim">—</span>';
-      return '<tr data-category="' + escapeHtml((a.category ?? '').trim()) + '">\n        <td><code>' + escapeHtml(a.key) + '</code></td>\n        <td>' + escapeHtml(a.name ?? a.key) + '</td>\n        <td>' + escapeHtml(a.category ?? '') + '</td>\n        <td>' + escapeHtml(a.image ?? '—') + '</td>\n        <td>' + vsHtml + '</td>\n        <td>' + escapeHtml(a.description ?? '') + '</td>\n        <td><a href="/api/apps/' + encodeURIComponent(a.key) + '">JSON</a></td>\n      </tr>';
+      const desc = a.description ?? '';
+      return '<tr data-category="' + escapeHtml((a.category ?? '').trim()) + '">\n        <td><code>' + escapeHtml(a.key) + '</code></td>\n        <td>' + escapeHtml(a.name ?? a.key) + '</td>\n        <td>' + escapeHtml(a.category ?? '') + '</td>\n        <td>' + escapeHtml(a.image ?? '—') + '</td>\n        <td>' + vsHtml + '</td>\n        <td><div class="desc" title="' + escapeHtml(desc) + '">' + escapeHtml(desc) + '</div></td>\n        <td><a href="/api/apps/' + encodeURIComponent(a.key) + '">JSON</a></td>\n      </tr>';
     })
     .join('\n        ');
   const html = `<!doctype html>
@@ -369,10 +375,14 @@ function renderHome(catalog: Catalog | null, categories: string[] = []): Respons
   h1 { font-size: 22px; margin: 0 0 4px; }
   .meta { color: #646a73; font-size: 13px; margin-bottom: 24px; }
   .meta a { color: #3370ff; text-decoration: none; margin-left: 8px; }
-  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
-  th, td { text-align: left; padding: 10px 14px; font-size: 14px; border-bottom: 1px solid #e8eaed; }
+  .tableWrap { overflow-x: auto; background: #fff; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 14px; font-size: 14px; border-bottom: 1px solid #e8eaed; white-space: nowrap; }
   th { background: #f0f1f3; font-weight: 600; }
+  tbody tr:nth-child(even) { background: #fafbfd; }
+  tbody tr:hover { background: #f2f6ff; }
   tr:last-child td { border-bottom: none; }
+  .desc { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   code { background: #f0f1f3; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
   a { color: #3370ff; text-decoration: none; }
   .tag { display: inline-block; background: #eef1f6; color: #414d5e; border-radius: 4px; padding: 2px 8px; font-size: 12px; margin: 1px 4px 1px 0; white-space: nowrap; }
@@ -391,12 +401,14 @@ function renderHome(catalog: Catalog | null, categories: string[] = []): Respons
   <h1>OpenPanel 应用仓库</h1>
   <div class="meta">catalog v${catalog?.version ?? 0} · 生成于 ${catalog?.generated_at ?? '-'} · 共 ${catalog?.apps.length ?? 0} 个应用<a href="/admin">管理后台 →</a></div>
   <div class="catnav" id="catnav">${catButtons.join('')}</div>
+  <div class="tableWrap">
   <table>
     <thead><tr><th>key</th><th>名称</th><th>分类</th><th>仓库</th><th>版本</th><th>描述</th><th>详情</th></tr></thead>
     <tbody>
         ${rows || '<tr><td colspan="7">暂无数据</td></tr>'}
     </tbody>
   </table>
+  </div>
   <div class="endpoints">
     API：<a href="/api/apps">/api/apps</a> · <a href="/api/health">/api/health</a> · 版本 <code>/api/apps/&lt;key&gt;/versions</code> · Docker Hub <code>/api/dockerhub/search?q=</code>
   </div>
@@ -479,7 +491,7 @@ export default {
         }
       }
 
-      // ---------- 分类管理（导航栏顺序；写操作需 ADMIN_TOKEN） ----------
+      // ---------- 分类管理（按首字母自动排序；写操作需 ADMIN_TOKEN） ----------
 
       if (url.pathname === '/api/categories') {
         if (request.method === 'GET') {
@@ -498,29 +510,6 @@ export default {
           await saveCategories(env, list);
           return json({ ok: true, categories: list }, 201);
         }
-        if (request.method === 'PATCH') {
-          if (!(await checkAuthAsync(request, env))) return json({ error: 'unauthorized' }, 401);
-          const body = (await request.json()) as { categories?: unknown };
-          if (!Array.isArray(body.categories)) {
-            return json({ error: 'categories 必须是数组' }, 400);
-          }
-          const next: string[] = [];
-          for (const item of body.categories) {
-            const n = normalizeCategory(item);
-            if (!n) {
-              return json({ error: '分类名称无效（非空且不超过 ' + MAX_CATEGORY_LEN + ' 字）' }, 400);
-            }
-            if (!next.includes(n)) next.push(n);
-          }
-          const current = await loadCategories(env);
-          const sameMembers =
-            current.length === next.length && current.every((c) => next.includes(c));
-          if (!sameMembers) {
-            return json({ error: '该接口仅用于调整顺序；添加 / 改名 / 删除请使用对应分类接口' }, 400);
-          }
-          await saveCategories(env, next);
-          return json({ ok: true, categories: next });
-        }
       }
 
       if (url.pathname === '/api/categories/rename' && request.method === 'POST') {
@@ -536,9 +525,7 @@ export default {
         if (!list.includes(from)) return json({ error: '分类 ' + from + ' 不存在' }, 404);
         const touched = await migrateAppsCategory(env, from, to);
         const next = list.filter((c) => c !== from);
-        if (!next.includes(to)) {
-          next.splice(Math.min(list.indexOf(from), next.length), 0, to);
-        }
+        if (!next.includes(to)) next.push(to);
         await saveCategories(env, next);
         return json({ ok: true, moved: touched.length, keys: touched, categories: next });
       }

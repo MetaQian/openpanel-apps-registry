@@ -35,27 +35,75 @@ npx wrangler kv key put catalog --local --path ../catalog.json --binding CATALOG
 curl http://127.0.0.1:8787/api/apps   # 验证目录
 ```
 
-## 部署
+## Cloudflare 部署教程
 
-### Cloudflare 原生 Git 集成（推荐，当前在用）
+线上软件商店 = Cloudflare Worker（API + 首页 + 管理后台）+ KV（目录数据）+
+Workers Builds（GitHub 集成，push 自动部署）。从零部署按下面步骤走。
 
-Workers 控制台连接本仓库（MetaQian/openpanel-apps-registry，生产分支 main），
-构建/部署在 CF 侧执行，无需任何 secret：
+### 1. 准备条件
 
-- 构建命令：`node scripts/build-catalog.mjs`
-- 部署命令：`cd worker && npx wrangler deploy && npx wrangler kv key put catalog --path ../catalog.json --binding CATALOG --remote`
+- 本仓库已推送到 GitHub
+- Cloudflare 账号（免费版即可）
 
-push 到 main 自动构建 + 部署 Worker + 同步 KV。
-
-### 手动同步（不想等 CI 时）
+### 2. 创建 KV 命名空间
 
 ```bash
-node scripts/build-catalog.mjs
-npx wrangler kv key put catalog --path catalog.json --binding CATALOG --remote \
+cd worker
+npx wrangler kv namespace create CATALOG
+```
+
+把返回的 `id` 填入 `worker/wrangler.jsonc` 的 `kv_namespaces[].id`
+（id 非敏感信息，可以提交进仓库）。
+
+### 3. 创建 Worker 并连接 GitHub 仓库（Workers Builds）
+
+1. Cloudflare 控制台 → **Workers & Pages** → **Create**，创建一个空 Worker
+   （如 `openpanel-apps-registry`）
+2. 进入该 Worker → **Settings** → **Builds**：连接 GitHub 并按提示授权
+   （首次连接需要），选择本仓库（`MetaQian/openpanel-apps-registry`）、
+   生产分支 `main`
+3. 填写构建 / 部署命令：
+   - **Build command**：`node scripts/build-catalog.mjs`
+   - **Deploy command**：`cd worker && npx wrangler deploy && npx wrangler kv key put catalog --path ../catalog.json --binding CATALOG --remote`
+
+之后每次 push 到 `main` 会自动执行：汇总 catalog → 部署 Worker → 同步 KV。
+
+### 4. 设置管理令牌
+
+两种任选其一（Worker 优先读 Secret，没有 Secret 时回退读 KV 的 `admin_token`）：
+
+- 控制台 → Worker → **Settings** → **Variables and Secrets** → 添加
+  `ADMIN_TOKEN`（类型选 Secret）
+- 写入 KV：
+
+```bash
+npx wrangler kv key put admin_token "你的令牌" --binding CATALOG --remote \
   -c worker/wrangler.jsonc
 ```
 
-手动同步（不用 Actions）：
+`/admin` 管理后台用该令牌登录；所有写接口也需要它（`Authorization: Bearer <令牌>`）。
+
+### 5. 绑定域名
+
+- 默认子域名：Worker → **Settings** → **Domains & Routes** 里查看 workers.dev
+  地址，形如 `https://openpanel-apps-registry.<你的子域>.workers.dev`
+- 自定义域名（可选）：在同一页面添加 Custom Domain，
+  如 `registry.jaricloud.ccwu.cc`（域名需托管在 Cloudflare DNS）
+
+### 6. 验证部署
+
+```bash
+curl https://<你的域名>/api/health        # {"status":"ok"}
+curl https://<你的域名>/api/apps          # 应用目录（含 categories）
+curl https://<你的域名>/api/categories    # 分类列表（拼音首字母排序）
+```
+
+浏览器打开 `/admin`，用第 4 步的令牌登录，能看到应用列表与分类管理即部署成功。
+
+### 7. 日常更新
+
+- 修改 `apps/`、`worker/`、`scripts/` 后 push 到 `main`，CF 自动构建部署
+- 不想等 CI 时手动同步：
 
 ```bash
 node scripts/build-catalog.mjs
@@ -63,6 +111,10 @@ cd worker
 npx wrangler deploy
 npx wrangler kv key put catalog --path ../catalog.json --binding CATALOG --remote
 ```
+
+### 8. OpenPanel 指向线上仓库
+
+OpenPanel → 设置 → 应用商店 → 线上仓库地址：填入第 5 步的 URL，保存后立即同步。
 
 ## API
 
@@ -72,11 +124,10 @@ npx wrangler kv key put catalog --path ../catalog.json --binding CATALOG --remot
 | `GET /api/apps` | 应用目录（含 compose 模板与参数定义） |
 | `GET /api/apps/<key>` | 单个应用详情 |
 | `GET /api/apps/<key>/versions` | 多版本列表（基线 + Docker Hub 合并） |
-| `GET /api/categories` | 分类列表（顺序即导航栏顺序） |
+| `GET /api/categories` | 分类列表（按拼音首字母自动排序） |
 | `POST /api/categories` | 添加分类（需 Bearer ADMIN_TOKEN） |
 | `POST /api/categories/rename` | 分类改名并同步应用分类 |
 | `DELETE /api/categories/<name>` | 删除分类（使用中的应用归入「其他」） |
-| `PATCH /api/categories` | 调整分类顺序 |
 | `GET /api/dockerhub/search?q=` | Docker Hub 镜像搜索 |
 | `GET /api/dockerhub/repo/<ns>/<name>` | Docker Hub 镜像信息 + tag 列表 |
 | `POST /api/apps` | 新增软件（需 Bearer ADMIN_TOKEN） |
@@ -86,7 +137,8 @@ npx wrangler kv key put catalog --path ../catalog.json --binding CATALOG --remot
 
 ## 分类
 
-分类是导航栏式管理的一等实体：`catalog.json` 携带默认分类顺序，管理后台的改动
+分类是导航栏式管理的一等实体，顺序固定按拼音首字母自动排序（不支持手动调序）：
+`catalog.json` 携带默认分类列表，管理后台的改动
 存入 KV `categories` 键（写操作需 ADMIN_TOKEN）。改名 / 删除分类会同步更新应用
 分类（内置应用物化为 overrides，转为动态管理）；新增应用时使用不存在的分类会
 自动登记。详见 [docs/SCHEMA.md](docs/SCHEMA.md)。
